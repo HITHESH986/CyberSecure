@@ -1,0 +1,451 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII user security profile, RBAC role, biometric enrollment metadata, and training game progress.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "analyst", "responder", "member"]
+        },
+        "biometricEnabled": {
+          "type": "boolean"
+        },
+        "biometricCredentialId": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "points": {
+          "type": "integer"
+        },
+        "badges": {
+          "type": "array"
+        },
+        "completedModules": {
+          "type": "array"
+        },
+        "streakDays": {
+          "type": "integer"
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "kn", "hi", "ta", "te", "mr"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "role",
+        "biometricEnabled",
+        "biometricCredentialId",
+        "points",
+        "badges",
+        "completedModules",
+        "streakDays",
+        "preferredLanguage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII and compliance preferences accessible only to the account owner or administrators.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "gdprConsent": {
+          "type": "boolean"
+        },
+        "hipaaAck": {
+          "type": "boolean"
+        },
+        "familyChecklist": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "gdprConsent",
+        "hipaaAck",
+        "familyChecklist",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authoritative administrator assignment marker.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "ThreatScan": {
+      "title": "ThreatScan",
+      "description": "Persisted threat analysis result across text, link, email, QR, APK, website, voice, and regional vectors.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scanType": {
+          "type": "string",
+          "enum": ["text_link", "email", "qr_code", "apk", "website", "voice", "regional"]
+        },
+        "targetSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "riskScore": {
+          "type": "integer"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "critical"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "language": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "findings": {
+          "type": "array"
+        },
+        "recommendations": {
+          "type": "array"
+        },
+        "containmentStatus": {
+          "type": "string",
+          "enum": ["open", "quarantined", "resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "scanType",
+        "targetSummary",
+        "riskScore",
+        "severity",
+        "category",
+        "language",
+        "findings",
+        "recommendations",
+        "containmentStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ThreatAlert": {
+      "title": "ThreatAlert",
+      "description": "Sanitized real-time threat trend notification shared across authenticated users.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "vector": {
+          "type": "string",
+          "enum": [
+            "Digital Arrest",
+            "Phishing Email",
+            "QR Quishing",
+            "Malicious APK",
+            "Fake Website",
+            "AI Voice Scam",
+            "Regional Scam"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["medium", "high", "critical"]
+        },
+        "region": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400
+        },
+        "indicators": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "contained", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "reporterId",
+        "title",
+        "vector",
+        "severity",
+        "region",
+        "summary",
+        "indicators",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IncidentReport": {
+      "title": "IncidentReport",
+      "description": "Structured cybercrime dossier and automated incident containment workflow state.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scamCategory": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "incidentTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "suspectIdentifiers": {
+          "type": "array"
+        },
+        "evidenceChecklist": {
+          "type": "array"
+        },
+        "attachmentNames": {
+          "type": "array"
+        },
+        "responseActionsTaken": {
+          "type": "array"
+        },
+        "officialChannel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "contained", "filed"]
+        },
+        "gdprLogged": {
+          "type": "boolean"
+        },
+        "hipaaReviewed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "scamCategory",
+        "incidentTitle",
+        "description",
+        "suspectIdentifiers",
+        "evidenceChecklist",
+        "attachmentNames",
+        "responseActionsTaken",
+        "officialChannel",
+        "status",
+        "gdprLogged",
+        "hipaaReviewed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ComplianceLog": {
+      "title": "ComplianceLog",
+      "description": "Immutable GDPR and HIPAA audit log entry for containment and administrative actions.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "regulation": {
+          "type": "string",
+          "enum": ["GDPR", "HIPAA", "GDPR+HIPAA"]
+        },
+        "resourceRef": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "outcome": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "actorId",
+        "action",
+        "regulation",
+        "resourceRef",
+        "outcome",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public/team security profile and training leaderboard metrics without PII."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII (email, GDPR/HIPAA consent, family checklist) restricted to owner and admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authoritative administrator privilege markers."
+    },
+    "/threatScans/{scanId}": {
+      "schema": { "$ref": "#/entities/ThreatScan" },
+      "description": "Persisted threat analysis results owned by users and auditable by team staff."
+    },
+    "/threatAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/ThreatAlert" },
+      "description": "Real-time community and SOC threat trend alert notifications."
+    },
+    "/incidentReports/{reportId}": {
+      "schema": { "$ref": "#/entities/IncidentReport" },
+      "description": "Cybercrime reporting assistant dossiers and automated incident response workflows."
+    },
+    "/complianceLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ComplianceLog" },
+      "description": "Immutable GDPR & HIPAA compliance audit trail."
+    }
+  }
+}

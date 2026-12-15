@@ -1,0 +1,354 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'notxhere99@gmail.com'
+      );
+    }
+
+    function isTeamStaff() {
+      return isVerified() && (
+        isAdmin() ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'analyst', 'responder']
+        )
+      );
+    }
+
+    function isBoundedStringArray(arr, maxLen, maxItemLen) {
+      return arr is list &&
+        arr.size() <= maxLen &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    // Entity Validators
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'role', 'biometricEnabled',
+          'biometricCredentialId', 'points', 'badges',
+          'completedModules', 'streakDays', 'preferredLanguage',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'role', 'biometricEnabled',
+          'biometricCredentialId', 'points', 'badges',
+          'completedModules', 'streakDays', 'preferredLanguage',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.role in ['admin', 'analyst', 'responder', 'member'] &&
+        data.biometricEnabled is bool &&
+        data.biometricCredentialId is string && data.biometricCredentialId.size() <= 256 &&
+        data.points is int && data.points >= 0 && data.points <= 1000000 &&
+        isBoundedStringArray(data.badges, 20, 64) &&
+        isBoundedStringArray(data.completedModules, 20, 64) &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        data.preferredLanguage in ['en', 'kn', 'hi', 'ta', 'te', 'mr'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'gdprConsent', 'hipaaAck', 'familyChecklist', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'gdprConsent', 'hipaaAck', 'familyChecklist', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.gdprConsent is bool &&
+        data.hipaaAck is bool &&
+        isBoundedStringArray(data.familyChecklist, 20, 80) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'grantedAt']) &&
+        isValidId(data.uid) &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidThreatScan(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'scanType', 'targetSummary', 'riskScore',
+          'severity', 'category', 'language', 'findings', 'recommendations',
+          'containmentStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'scanType', 'targetSummary', 'riskScore',
+          'severity', 'category', 'language', 'findings', 'recommendations',
+          'containmentStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.scanType in ['text_link', 'email', 'qr_code', 'apk', 'website', 'voice', 'regional'] &&
+        data.targetSummary is string && data.targetSummary.size() >= 1 && data.targetSummary.size() <= 240 &&
+        data.riskScore is int && data.riskScore >= 0 && data.riskScore <= 100 &&
+        data.severity in ['low', 'medium', 'high', 'critical'] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 16 &&
+        isBoundedStringArray(data.findings, 15, 220) &&
+        isBoundedStringArray(data.recommendations, 10, 220) &&
+        data.containmentStatus in ['open', 'quarantined', 'resolved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidThreatAlert(data) {
+      return data.keys().hasAll([
+          'id', 'reporterId', 'title', 'vector', 'severity',
+          'region', 'summary', 'indicators', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'reporterId', 'title', 'vector', 'severity',
+          'region', 'summary', 'indicators', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.reporterId) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.vector in [
+          'Digital Arrest', 'Phishing Email', 'QR Quishing',
+          'Malicious APK', 'Fake Website', 'AI Voice Scam', 'Regional Scam'
+        ] &&
+        data.severity in ['medium', 'high', 'critical'] &&
+        data.region is string && data.region.size() >= 2 && data.region.size() <= 64 &&
+        data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 400 &&
+        isBoundedStringArray(data.indicators, 10, 120) &&
+        data.status in ['active', 'contained', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidIncidentReport(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'scamCategory', 'incidentTitle', 'description',
+          'suspectIdentifiers', 'evidenceChecklist', 'attachmentNames',
+          'responseActionsTaken', 'officialChannel', 'status',
+          'gdprLogged', 'hipaaReviewed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'scamCategory', 'incidentTitle', 'description',
+          'suspectIdentifiers', 'evidenceChecklist', 'attachmentNames',
+          'responseActionsTaken', 'officialChannel', 'status',
+          'gdprLogged', 'hipaaReviewed', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.scamCategory is string && data.scamCategory.size() >= 2 && data.scamCategory.size() <= 80 &&
+        data.incidentTitle is string && data.incidentTitle.size() >= 3 && data.incidentTitle.size() <= 140 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 1500 &&
+        isBoundedStringArray(data.suspectIdentifiers, 15, 160) &&
+        isBoundedStringArray(data.evidenceChecklist, 15, 120) &&
+        isBoundedStringArray(data.attachmentNames, 10, 120) &&
+        isBoundedStringArray(data.responseActionsTaken, 10, 120) &&
+        data.officialChannel is string && data.officialChannel.size() >= 2 && data.officialChannel.size() <= 120 &&
+        data.status in ['draft', 'contained', 'filed'] &&
+        data.gdprLogged is bool &&
+        data.hipaaReviewed is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidComplianceLog(data) {
+      return data.keys().hasAll(['id', 'actorId', 'action', 'regulation', 'resourceRef', 'outcome', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'actorId', 'action', 'regulation', 'resourceRef', 'outcome', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.actorId) &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 120 &&
+        data.regulation in ['GDPR', 'HIPAA', 'GDPR+HIPAA'] &&
+        data.resourceRef is string && data.resourceRef.size() >= 2 && data.resourceRef.size() <= 140 &&
+        data.outcome is string && data.outcome.size() >= 2 && data.outcome.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    // Collection Rules
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.points >= 0;
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (isOwner(userId) && incoming().role == 'member'));
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt'])) ||
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'biometricEnabled', 'biometricCredentialId',
+              'points', 'badges', 'completedModules', 'streakDays',
+              'preferredLanguage', 'updatedAt'
+            ]))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      match /private/{docId} {
+        allow get: if isVerified() && isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          docId == 'info' &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().uid == userId &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          docId == 'info' &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'gdprConsent', 'hipaaAck', 'familyChecklist', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(userId) && docId == 'info';
+      }
+    }
+
+    match /admins/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(userId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == userId &&
+        incoming().grantedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /threatScans/{scanId} {
+      allow get: if isVerified() && isValidId(scanId) && (resource.data.ownerId == request.auth.uid || isTeamStaff());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isTeamStaff());
+      allow create: if isVerified() &&
+        isValidId(scanId) &&
+        isValidThreatScan(incoming()) &&
+        incoming().id == scanId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(scanId) &&
+        isValidThreatScan(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          ((existing().ownerId == request.auth.uid || isTeamStaff()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['containmentStatus', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(scanId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /threatAlerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && resource.data.status in ['active', 'contained', 'archived'];
+      allow list: if isSignedIn() && resource.data.status in ['active', 'contained', 'archived'];
+      allow create: if isVerified() &&
+        isValidId(alertId) &&
+        isValidThreatAlert(incoming()) &&
+        incoming().id == alertId &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(alertId) &&
+        isValidThreatAlert(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          ((existing().reporterId == request.auth.uid || isTeamStaff()) &&
+            existing().status != 'archived' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(alertId);
+    }
+
+    match /incidentReports/{reportId} {
+      allow get: if isVerified() && isValidId(reportId) && (resource.data.ownerId == request.auth.uid || isTeamStaff());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isTeamStaff());
+      allow create: if isVerified() &&
+        isValidId(reportId) &&
+        isValidIncidentReport(incoming()) &&
+        incoming().id == reportId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(reportId) &&
+        isValidIncidentReport(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            existing().status != 'filed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'responseActionsTaken', 'evidenceChecklist',
+              'attachmentNames', 'description', 'gdprLogged',
+              'hipaaReviewed', 'updatedAt'
+            ]))
+        );
+      allow delete: if isVerified() && isValidId(reportId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /complianceLogs/{logId} {
+      allow get: if isVerified() && isValidId(logId) && (resource.data.actorId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.actorId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(logId) &&
+        isValidComplianceLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

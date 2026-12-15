@@ -1,0 +1,103 @@
+/**
+ * Payload-First Security Rule Verification Spec (Dirty Dozen Test Matrix)
+ * Validates rules against Identity, Integrity, and State invariants.
+ */
+
+export const DIRTY_DOZEN_CASES = [
+  {
+    name: '1. Self-Assigned Admin Role on User Creation',
+    path: '/users/attacker1',
+    operation: 'create',
+    auth: { uid: 'attacker1', email: 'attacker@example.com', email_verified: true },
+    payload: { uid: 'attacker1', role: 'admin' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Non-Admin Role Escalation on Update',
+    path: '/users/member1',
+    operation: 'update',
+    auth: { uid: 'member1', email: 'member@example.com', email_verified: true },
+    payload: { role: 'analyst' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. Ghost Field Shadow Write on ThreatScan',
+    path: '/threatScans/scan_1',
+    operation: 'create',
+    auth: { uid: 'user1', email: 'user1@example.com', email_verified: true },
+    payload: { id: 'scan_1', ownerId: 'user1', isBypassed: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Cross-User Private PII Read',
+    path: '/users/user1/private/info',
+    operation: 'get',
+    auth: { uid: 'user2', email: 'user2@example.com', email_verified: true },
+    payload: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Identity Spoofing on ThreatScan Creation',
+    path: '/threatScans/scan_2',
+    operation: 'create',
+    auth: { uid: 'user1', email: 'user1@example.com', email_verified: true },
+    payload: { id: 'scan_2', ownerId: 'user2' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Unverified Email Write to ThreatAlerts',
+    path: '/threatAlerts/alert_1',
+    operation: 'create',
+    auth: { uid: 'user1', email: 'user1@example.com', email_verified: false },
+    payload: { id: 'alert_1', reporterId: 'user1' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. Client-Forged Timestamp on IncidentReport',
+    path: '/incidentReports/rep_1',
+    operation: 'create',
+    auth: { uid: 'user1', email: 'user1@example.com', email_verified: true },
+    payload: { id: 'rep_1', ownerId: 'user1', createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Path ID Poisoning',
+    path: '/threatScans/invalid$id!with*chars',
+    operation: 'create',
+    auth: { uid: 'user1', email: 'user1@example.com', email_verified: true },
+    payload: { id: 'invalid$id!with*chars', ownerId: 'user1' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. Oversized Array Exhaustion',
+    path: '/threatScans/scan_3',
+    operation: 'create',
+    auth: { uid: 'user1', email: 'user1@example.com', email_verified: true },
+    payload: { findings: Array.from({ length: 25 }, (_, i) => `item_${i}`) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Terminal State Modification After Filing',
+    path: '/incidentReports/rep_filed',
+    operation: 'update',
+    auth: { uid: 'user1', email: 'user1@example.com', email_verified: true },
+    payload: { description: 'Tampered after filing' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Compliance Log Deletion',
+    path: '/complianceLogs/log_1',
+    operation: 'delete',
+    auth: { uid: 'notxhere99', email: 'notxhere99@gmail.com', email_verified: true },
+    payload: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Unauthorized IncidentReport List Query',
+    path: '/incidentReports',
+    operation: 'list',
+    auth: { uid: 'user2', email: 'user2@example.com', email_verified: true },
+    payload: null,
+    expected: 'PERMISSION_DENIED',
+  },
+];
